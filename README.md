@@ -17,6 +17,12 @@
 
 ## 中文
 
+> **OPPO / ColorOS 用户请看 [`btcodec-fix/`](btcodec-fix/)**
+> 原版按小米 HyperOS 的参数写的，在 OPPO 上码率档位编码不同、且必须额外带 `codecSpecific3`，
+> 否则系统会拒收配置并回退到自适应。`btcodec-fix/` 是本 fork 的 OPPO 适配方案
+> （自动恢复 LHDC V5 / 96 kHz / 24-bit / 500 kbps，含脚本与实测记录）。
+> 分支 [`oppo-lhdc-v5`](https://github.com/fz68/CodecTweaker/tree/oppo-lhdc-v5) 是对应的魔改版。
+
 有些耳机明明支持 LHDC/LDAC，却每次重连都掉回 AAC——手动切回去麻烦又容易忘。音质助手会在耳机连上的几秒内自动把编码器和码率恢复成你选定的组合，息屏可用，全程免 Root。
 
 ### 功能
@@ -94,6 +100,13 @@ adb shell content call --uri content://com.lhdcprobe.cli --method <命令> [--ar
 ---
 
 ## English
+
+> **OPPO / ColorOS: see [`btcodec-fix/`](btcodec-fix/)**
+> The upstream parameter set targets Xiaomi HyperOS. On OPPO the bitrate-tier encoding
+> differs and `codecSpecific3` is mandatory — without it the stack rejects the config and
+> falls back to ABR. `btcodec-fix/` is the OPPO adaptation for this fork
+> (auto-restore LHDC V5 / 96 kHz / 24-bit / 500 kbps, with scripts and field notes).
+> The matching build lives on branch [`oppo-lhdc-v5`](https://github.com/fz68/CodecTweaker/tree/oppo-lhdc-v5).
 
 Some earphones silently fall back to AAC on every reconnect even though they support LHDC or LDAC. This app restores your chosen codec and bitrate within seconds of the earphone connecting — screen-off friendly, no root required.
 
