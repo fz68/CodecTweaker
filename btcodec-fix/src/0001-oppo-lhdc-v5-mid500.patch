@@ -1,0 +1,98 @@
+diff --git a/app/app/src/main/java/com/lhdcprobe/DirectorCore.java b/app/app/src/main/java/com/lhdcprobe/DirectorCore.java
+index 2dd7a8e..ec262ea 100644
+--- a/app/app/src/main/java/com/lhdcprobe/DirectorCore.java
++++ b/app/app/src/main/java/com/lhdcprobe/DirectorCore.java
+@@ -49,6 +49,11 @@ public final class DirectorCore {
+ 
+     // HyperOS 实测参数
+     public static final int HYPEROS_PRIO_HIGHEST = 1000000;
++    // OPPO/ColorOS 实测参数：LHDC V5 优先级 20001，固定 96000Hz/24bit
++    public static final int OPPO_LHDC_PRIO = 20001;
++    public static final int OPPO_LHDC_RATE_96000 = 0x8;
++    /** OPPO LHDC V5 的 codecSpecific3 标记（0x5C000000），缺了栈会拒绝整份配置。 */
++    public static final int OPPO_LHDC_S3 = 1543503872;
+ 
+     private final Context app;
+     private BluetoothAdapter adapter;
+@@ -495,12 +500,14 @@ public final class DirectorCore {
+                 long bits = parseNum(kv.getOrDefault("bits", "0x2"));
+                 long ch = parseNum(kv.getOrDefault("ch", "0x2"));
+                 long s1 = parseNum(kv.getOrDefault("s1", "0x8003"));
++                long s3 = parseNum(kv.getOrDefault("s3", "1543503872"));
+                 BluetoothDevice d = target(kv.get("mac"));
+                 if (d == null) return "ERR no_connected_device";
+                 BluetoothCodecConfig cfg = new BluetoothCodecConfig.Builder()
+                         .setCodecType(codec).setCodecPriority(prio)
+                         .setSampleRate((int) rate).setBitsPerSample((int) bits)
+-                        .setChannelMode((int) ch).setCodecSpecific1(s1).build();
++                        .setChannelMode((int) ch).setCodecSpecific1(s1)
++                        .setCodecSpecific3((int) s3).build();
+                 Object ok = HiddenApiBypass.invoke(BluetoothA2dp.class, awaitProxy(),
+                         "setCodecConfigPreference", d, cfg);
+                 log("CLI write codec=" + codec + " s1=0x" + Long.toHexString(s1)
+@@ -704,12 +711,15 @@ public final class DirectorCore {
+         }
+         if (!label.startsWith("LHDC")) return 0L;
+         if (quality == null) return 0x8003L;
+-        if (quality.contains("900")) return 0x8003L;
+-        if (quality.contains("自适应")) return 0x8004L;
+-        if (quality.contains("400")) return 0x8001L;
+-        if (quality.contains("500")) return 0x8002L;
+-        if (quality.contains("256")) return 0x8000L;
+-        return 0x8003L;
++        // OPPO/ColorOS 实测 quality index（在 s1 低位）：
++        // 0x03=LOW3(256k) 0x04=LOW4(320k) 0x05=LOW(400k) 0x06=MID(500k)
++        // 0x07=HIGH(900k) 0x09=ABR；栈日志 "final quality mode(0xNN)" 已验证
++        if (quality.contains("900")) return 0x8007L;
++        if (quality.contains("自适应")) return 0x8009L;
++        if (quality.contains("500")) return 0x8006L;
++        if (quality.contains("400")) return 0x8005L;
++        if (quality.contains("256")) return 0x8003L;
++        return 0x8007L;
+     }
+ 
+     /** 从 Config（含每设备预设）构造目标配置；无映射返回 null。 */
+@@ -726,19 +736,23 @@ public final class DirectorCore {
+                 | BluetoothCodecConfig.SAMPLE_RATE_48000
+                 | BluetoothCodecConfig.SAMPLE_RATE_88200
+                 | BluetoothCodecConfig.SAMPLE_RATE_96000
+-                : BluetoothCodecConfig.SAMPLE_RATE_48000;
++                : OPPO_LHDC_RATE_96000;
+         int bits = ldac
+                 ? BluetoothCodecConfig.BITS_PER_SAMPLE_16
+                 | BluetoothCodecConfig.BITS_PER_SAMPLE_24
+                 | BluetoothCodecConfig.BITS_PER_SAMPLE_32
+                 : BluetoothCodecConfig.BITS_PER_SAMPLE_24;
++        int prio = (type == 19 || type == 18 || type == 12)
++                ? OPPO_LHDC_PRIO
++                : HYPEROS_PRIO_HIGHEST;
+         return new BluetoothCodecConfig.Builder()
+                 .setCodecType(type)
+-                .setCodecPriority(HYPEROS_PRIO_HIGHEST)
++                .setCodecPriority(prio)
+                 .setSampleRate(rate)
+                 .setBitsPerSample(bits)
+                 .setChannelMode(BluetoothCodecConfig.CHANNEL_MODE_STEREO)
+                 .setCodecSpecific1(s1)
++                .setCodecSpecific3(OPPO_LHDC_S3)
+                 .build();
+     }
+ 
+@@ -815,12 +829,15 @@ public final class DirectorCore {
+                 boolean codecOk = st.contains("codec=" + wantCodec + " ");
+                 boolean s1Ok = st.contains("s1=0x"
+                         + Long.toHexString(cfg.getCodecSpecific1()));
+-                if (codecOk && s1Ok) {
++                boolean rateOk = st.contains("rate=0x"
++                        + Integer.toHexString(cfg.getSampleRate()));
++                if (codecOk && s1Ok && rateOk) {
+                     log("apply 第" + attempt + "笔达标: " + st);
+                     return 0;
+                 }
+                 log("apply 第" + attempt + "笔未达标"
+-                        + (codecOk ? "（仅码率）" : "（编码器）") + ": " + st);
++                        + (codecOk ? "（" : "（编码器）")
++                        + (rateOk ? "" : "采样率") + "): " + st);
+             }
+             if (errOut != null) errOut[0] = "verify_failed_after_3";
+             return 1;

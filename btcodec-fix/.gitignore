@@ -1,0 +1,12 @@
+# 构建产物
+dist/*.apk
+!dist/lhdcprobe-oppo-debug.apk
+build/
+.gradle/
+local.properties
+
+# 本机临时文件
+*.log
+*.bin
+*.keystore
+.DS_Store
